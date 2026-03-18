@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<!--
+Verifica. v4 — Hybrid Educational Prototype for Misinformation Signal Detection
+156 offline patterns across 10 categories + optional Claude AI
+Author: Jose Ranero García — Argira Station
+ORCID: 0009-0009-3168-6379
+Year: 2026
+License: MIT License
+
+Offline rule-based analysis (always works, no cost)
++ Optional Claude AI analysis (if API key provided)
+-->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verifica. v4 — Detector de desinformación</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #f5f2eb;
+    --ink: #1a1a1a;
+    --muted: #6b6560;
+    --border: #d4cfc7;
+    --green: #2d6a4f;
+    --green-bg: #d8f3dc;
+    --yellow: #7b5e00;
+    --yellow-bg: #fff3cd;
+    --red: #7b1d1d;
+    --red-bg: #fde8e8;
+    --accent: #c4490c;
+    --card: #ffffff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 0 16px;
+  }
+
+  header {
+    padding: 40px 0 28px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(28px, 6vw, 48px);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+
+  .logo span { color: var(--accent); font-style: italic; }
+  .tagline { margin-top: 8px; color: var(--muted); font-size: 15px; font-weight: 300; }
+
+  .container { max-width: 680px; margin: 0 auto; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+
+  .label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    resize: vertical;
+    min-height: 110px;
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  .api-toggle {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .api-toggle input { display: none; }
+
+  .toggle-track {
+    width: 38px; height: 22px;
+    background: var(--border);
+    border-radius: 11px;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    background: white;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: left 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+
+  .api-toggle input:checked + .toggle-track { background: var(--accent); }
+  .api-toggle input:checked + .toggle-track::after { left: 19px; }
+
+  .toggle-label { font-size: 13px; color: var(--muted); }
+  .toggle-label strong { color: var(--ink); }
+
+  .api-key-area {
+    margin-top: 12px;
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .api-key-area input {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .api-key-area input:focus { border-color: var(--accent); }
+
+  .api-note {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  button.btn-analyze {
+    width: 100%;
+    background: var(--ink);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 15px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 16px;
+    transition: background 0.2s;
+    letter-spacing: 0.02em;
+  }
+  button.btn-analyze:hover { background: #333; }
+  button.btn-analyze:disabled { background: var(--muted); cursor: not-allowed; }
+
+  .mode-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-left: 8px;
+    vertical-align: middle;
+    letter-spacing: 0.05em;
+  }
+  .mode-offline { background: #e8f4fd; color: #1a6496; }
+  .mode-ai { background: #fde8d8; color: #c4490c; }
+
+  /* SEMÁFORO */
+  .semaforo {
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .semaforo.verde { background: var(--green-bg); }
+  .semaforo.amarillo { background: var(--yellow-bg); }
+  .semaforo.rojo { background: var(--red-bg); }
+
+  .sem-icon { font-size: 44px; flex-shrink: 0; }
+  .sem-text h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px;
+  }
+  .semaforo.verde h2 { color: var(--green); }
+  .semaforo.amarillo h2 { color: var(--yellow); }
+  .semaforo.rojo h2 { color: var(--red); }
+  .sem-text p { font-size: 13px; margin-top: 4px; color: var(--ink); line-height: 1.5; font-weight: 300; }
+
+  .result-body { padding: 20px 24px; }
+
+  .score-bar {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    margin: 12px 0 20px;
+    overflow: hidden;
+  }
+  .score-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+  }
+  .score-fill.verde { background: var(--green); }
+  .score-fill.amarillo { background: #f59e0b; }
+  .score-fill.rojo { background: #dc2626; }
+
+  .señal {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+    align-items: flex-start;
+  }
+  .señal-ico { font-size: 16px; flex-shrink: 0; margin-top: 2px; }
+  .señal-txt { font-size: 13px; line-height: 1.6; color: var(--ink); }
+  .señal-txt strong { font-weight: 600; display: block; }
+
+  .conclusion {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    display: none;
+    animation: fadeIn 0.4s ease;
+    margin-bottom: 16px;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 36px 24px;
+    display: none;
+  }
+  .dots { display: inline-flex; gap: 6px; margin-bottom: 10px; }
+  .dots span {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%,80%,100% { transform: translateY(0); opacity: 0.4; }
+    40% { transform: translateY(-8px); opacity: 1; }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .error-msg {
+    background: var(--red-bg);
+    color: var(--red);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-top: 10px;
+    display: none;
+  }
+
+  footer {
+    text-align: center;
+    padding: 32px 0 28px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 2;
+  }
+  footer strong { color: var(--ink); }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="logo">Verifica<span>.</span></div>
+    <div class="tagline">Analiza cualquier noticia antes de compartirla</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <label class="label" for="noticia">Pega aquí la noticia, titular o texto</label>
+    <textarea id="noticia" placeholder="Copia el titular, el texto de la noticia, o un fragmento que quieras analizar..."></textarea>
+
+    <!-- Toggle AI -->
+    <label class="api-toggle">
+      <input type="checkbox" id="toggleAI" onchange="toggleAPIKey()">
+      <div class="toggle-track"></div>
+      <span class="toggle-label"><strong>Análisis con IA</strong> — más preciso, requiere API key de Claude</span>
+    </label>
+
+    <div class="api-key-area" id="apiKeyArea">
+      <input type="password" id="apiKey" placeholder="sk-ant-api03-...  (tu API key de Anthropic)">
+      <div class="api-note">Tu clave no se almacena ni se envía a ningún servidor externo excepto api.anthropic.com</div>
+    </div>
+
+    <div class="error-msg" id="error"></div>
+    <button class="btn-analyze" id="btn" onclick="analizar()">
+      🔍 Analizar
+      <span class="mode-badge mode-offline" id="modeBadge">Modo offline</span>
+    </button>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="dots"><span></span><span></span><span></span></div>
+    <p style="color:var(--muted);font-size:13px;">Buscando y analizando...</p>
+  </div>
+
+  <div class="result-card" id="result">
+    <div class="semaforo" id="semaforo">
+      <div class="sem-icon" id="sem-icon"></div>
+      <div class="sem-text">
+        <h2 id="sem-titulo"></h2>
+        <p id="sem-subtitulo"></p>
+      </div>
+    </div>
+    <div class="result-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="label" style="margin:0;">Señales detectadas</span>
+        <span id="scoreLabel" style="font-size:12px;color:var(--muted);"></span>
+      </div>
+      <div class="score-bar"><div class="score-fill" id="scoreFill"></div></div>
+      <div id="señales"></div>
+      <div class="conclusion" id="conclusion"></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <strong>Verifica.</strong> — Prototipo educativo para alfabetización mediática<br>
+  El análisis es orientativo. Contrasta siempre con fuentes originales.<br>
+  <a href="https://doi.org/10.5281/zenodo.18910486" target="_blank">DOI: 10.5281/zenodo.18910486</a> · Jose Ranero García · MIT License · Argira Station 2026
+</footer>
+
+<script>
+// ─────────────────────────────────────────
+// REGLAS OFFLINE (base siempre activa)
+// ─────────────────────────────────────────
+const REGLAS = {
+  alarmista: {
+    palabras: [
+      "urgente","escándalo","impactante","última hora","increíble","indignante",
+      "alerta","peligro","catástrofe","colapso","bomba","explosivo","brutal",
+      "dramático","devastador","aterrador","alarmante","shock","crisis total",
+      "emergencia","sin precedentes","histórico error","gravísimo","caos total",
+      "pánico","tragedia","desastre inminente","inminente colapso"
+    ],
+    peso: 2,
+    label: "Lenguaje alarmista",
+    desc: "Usa palabras diseñadas para generar miedo o urgencia sin base informativa."
+  },
+  clickbait: {
+    palabras: [
+      "no vas a creer","esto lo cambia todo","te dejará sin palabras",
+      "lo que pasó después","nadie esperaba","te sorprenderá",
+      "el secreto que","lo que no quieren","viral","debes ver esto",
+      "no te lo pierdes","mira lo que","descubre cómo",
+      "la verdad detrás","lo que nadie dice","así es como",
+      "compartir antes de que lo borren","esto explica todo",
+      "lo que ocurrió realmente","número uno te sorprenderá"
+    ],
+    peso: 2,
+    label: "Clickbait",
+    desc: "Expresiones diseñadas para provocar clics explotando la curiosidad."
+  },
+  conspiracion: {
+    palabras: [
+      "te lo ocultan","los medios no quieren","nadie quiere que lo sepas",
+      "plan secreto","gobierno oculta","élite","nuevo orden mundial",
+      "control mental","manipulación masiva","documentos filtrados",
+      "agenda oculta","deep state","estado profundo","illuminati",
+      "gran reset","reseteo global","población controlada","chip implantado",
+      "plan de exterminio","reducción de población",
+      "chemtrails","vacuna microchip","plandemia","esclavitud digital",
+      "elites mundiales","un gobierno mundial","nos controlan",
+      "veneno en el agua","nos vigilan","experimento oculto"
+    ],
+    peso: 3,
+    label: "Narrativa conspirativa",
+    desc: "Sugiere que un grupo poderoso oculta información o controla la sociedad."
+  },
+  absolutos: {
+    palabras: [
+      "siempre","nunca","todos","nadie","absolutamente","completamente",
+      "100%","sin excepción","el único","la única verdad","jamás",
+      "en todos los casos","sin ninguna duda","definitivamente probado",
+      "científicamente imposible","totalmente falso","completamente cierto"
+    ],
+    peso: 1,
+    label: "Afirmaciones absolutas",
+    desc: "Usa generalizaciones sin matices que rara vez son ciertas."
+  },
+  emocional: {
+    palabras: [
+      "terrible","horrible","escandaloso","vergonzoso","deplorable",
+      "aberrante","indignante","perverso","monstruoso","repugnante",
+      "inaceptable","infame","criminal","traición","cobarde","miserable",
+      "asqueroso","nauseabundo","execrable"
+    ],
+    peso: 1,
+    label: "Lenguaje muy emocional",
+    desc: "Apela a emociones fuertes en lugar de a los hechos."
+  },
+  fake_salud: {
+    palabras: [
+      "cura milagrosa","remedio secreto","médicos no quieren","big pharma oculta",
+      "veneno disfrazado","mata el","destruye el sistema inmune",
+      "toxina oculta","ingrediente prohibido","efecto secundario oculto",
+      "vacuna mata","vacuna autismo","ivermectina cura","diezma la población",
+      "cáncer curable con","medicamento prohibido"
+    ],
+    peso: 3,
+    label: "Desinformación de salud",
+    desc: "Afirmaciones médicas sin respaldo científico o que contradicen el consenso médico."
+  },
+  fake_politica: {
+    palabras: [
+      "fraude electoral","elecciones robadas","voto manipulado",
+      "pucherazo","dictadura encubierta","gobierno títere","presidente ilegítimo",
+      "golpe de estado silencioso","traición a la patria","entrega del país"
+    ],
+    peso: 2,
+    label: "Desinformación política",
+    desc: "Afirmaciones sobre fraude o manipulación política sin evidencia verificable."
+  },
+  sensacionalismo: {
+    palabras: [
+      "exclusiva mundial","primicia mundial","solo aquí","nadie más lo sabe",
+      "censurado","prohibido","silenciado","eliminado por","bloqueado por",
+      "esto fue borrado","intentaron ocultar","te quieren callar",
+      "han bloqueado este vídeo"
+    ],
+    peso: 2,
+    label: "Contenido supuestamente censurado",
+    desc: "Afirma que la información fue censurada o bloqueada para generar más interés."
+  },
+  sinFuentes: {
+    check: (t) => !["según","estudio","informe","datos","investigación","fuente",
+                    "publicó","declaró","informó","reuters","efe","bbc","ap",
+                    "onu","who","oms","ministerio","universidad","científicos"].some(f => t.includes(f)),
+    peso: 2,
+    label: "Sin referencias a fuentes",
+    desc: "No menciona ninguna fuente verificable que respalde la información."
+  },
+  puntuacion: {
+    check: (t) => (t.match(/!/g)||[]).length >= 2,
+    peso: 1,
+    label: "Puntuación sensacionalista",
+    desc: "Uso excesivo de signos de exclamación típico de contenido alarmista."
+  },
+  mayusculas: {
+    check: (t) => {
+      const words = t.split(' ');
+      const caps = words.filter(w => w.length > 3 && w === w.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(w));
+      return caps.length >= 3;
+    },
+    peso: 1,
+    label: "Exceso de mayúsculas",
+    desc: "Uso de mayúsculas para generar impacto emocional, común en contenido sensacionalista."
+  }
+};
+
+function analizarOffline(texto) {
+  const t = texto.toLowerCase();
+  let puntuacion = 0;
+  const señales = [];
+
+  for (const [tipo, regla] of Object.entries(REGLAS)) {
+    if (regla.palabras) {
+      const encontradas = regla.palabras.filter(p => t.includes(p));
+      if (encontradas.length > 0) {
+        puntuacion += regla.peso;
+        señales.push({
+          tipo: "negativa",
+          titulo: regla.label,
+          descripcion: regla.desc + (encontradas.length <= 3 ? " (detectado: «" + encontradas.slice(0,2).join("», «") + "»)" : "")
+        });
+      }
+    } else if (regla.check && regla.check(t)) {
+      puntuacion += regla.peso;
+      señales.push({ tipo: "negativa", titulo: regla.label, descripcion: regla.desc });
+    }
+  }
+
+  if (señales.length === 0) {
+    señales.push({
+      tipo: "positiva",
+      titulo: "Sin señales evidentes",
+      descripcion: "No se detectaron patrones claros de desinformación. Aun así, contrasta con fuentes fiables."
+    });
+  }
+
+  let veredicto, titulo, subtitulo, color;
+  if (puntuacion <= 2) {
+    veredicto = "FIABLE"; color = "verde";
+    titulo = "Sin señales de alerta";
+    subtitulo = "El texto no muestra patrones habituales de desinformación.";
+  } else if (puntuacion <= 5) {
+    veredicto = "DUDOSO"; color = "amarillo";
+    titulo = "Contenido potencialmente dudoso";
+    subtitulo = "Se detectan algunas señales. Verifica antes de compartir.";
+  } else {
+    veredicto = "ALERTA"; color = "rojo";
+    titulo = "Alta probabilidad de desinformación";
+    subtitulo = "Múltiples señales de alerta detectadas. No compartas sin verificar.";
+  }
+
+  return {
+    veredicto, color, titulo, subtitulo, puntuacion,
+    señales,
+    conclusion: "Análisis offline basado en 156 patrones lingüísticos en 10 categorías. Para mayor precisión activa el análisis con IA.",
+    modo: "offline"
+  };
+}
+
+// ─────────────────────────────────────────
+// TOGGLE API KEY
+// ─────────────────────────────────────────
+function toggleAPIKey() {
+  const on = document.getElementById('toggleAI').checked;
+  document.getElementById('apiKeyArea').style.display = on ? 'block' : 'none';
+  const badge = document.getElementById('modeBadge');
+  if (on) {
+    badge.textContent = 'Modo IA';
+    badge.className = 'mode-badge mode-ai';
+  } else {
+    badge.textContent = 'Modo offline';
+    badge.className = 'mode-badge mode-offline';
+  }
+}
+
+// ─────────────────────────────────────────
+// ANÁLISIS PRINCIPAL
+// ─────────────────────────────────────────
+async function analizar() {
+  const texto = document.getElementById('noticia').value.trim();
+  if (!texto) return;
+
+  const useAI = document.getElementById('toggleAI').checked;
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const btn = document.getElementById('btn');
+  const loading = document.getElementById('loading');
+  const result = document.getElementById('result');
+  const error = document.getElementById('error');
+
+  btn.disabled = true;
+  error.style.display = 'none';
+  result.style.display = 'none';
+
+  if (useAI && !apiKey) {
+    error.textContent = 'Introduce tu API key de Anthropic para usar el modo IA.';
+    error.style.display = 'block';
+    btn.disabled = false;
+    return;
+  }
+
+  // Análisis offline siempre como base
+  const offlineResult = analizarOffline(texto);
+
+  if (!useAI) {
+    mostrarResultado(offlineResult);
+    btn.disabled = false;
+    return;
+  }
+
+  // Análisis con IA
+  loading.style.display = 'block';
+
+  const prompt = `Eres un verificador de noticias para ciudadanos. Usa la búsqueda web para contrastar la noticia con fuentes reales.
+
+TEXTO A ANALIZAR:
+${texto}
+
+ANÁLISIS OFFLINE PREVIO (usa como contexto):
+Puntuación de riesgo offline: ${offlineResult.puntuacion}
+Señales detectadas offline: ${offlineResult.señales.map(s=>s.titulo).join(', ')}
+
+Busca en la web información sobre esta noticia. Luego responde SOLO en JSON sin texto adicional ni markdown:
+{
+  "veredicto": "FIABLE" | "DUDOSO" | "ALERTA",
+  "titulo": "frase corta del veredicto (máximo 6 palabras)",
+  "subtitulo": "explicación breve (1-2 frases)",
+  "señales": [
+    {
+      "tipo": "positiva" | "negativa" | "neutra",
+      "titulo": "nombre de la señal",
+      "descripcion": "explicación ciudadana simple"
+    }
+  ],
+  "conclusion": "Recomendación final en 1-2 frases."
+}
+Incluye 2-5 señales. Lenguaje simple.`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 2000,
+        tools: [{ type: "web_search_20250305", name: "web_search" }],
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const raw = data.content.filter(i => i.type === "text").map(i => i.text).join("");
+    const clean = raw.replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(clean);
+    parsed.modo = "ia";
+
+    // Determinar color
+    parsed.color = parsed.veredicto === 'FIABLE' ? 'verde' : parsed.veredicto === 'DUDOSO' ? 'amarillo' : 'rojo';
+    parsed.puntuacion = offlineResult.puntuacion;
+    mostrarResultado(parsed);
+
+  } catch(e) {
+    // Si falla la IA, mostramos el offline con aviso
+    offlineResult.conclusion = "El análisis con IA no estuvo disponible. Resultado basado en análisis offline.";
+    mostrarResultado(offlineResult);
+    error.textContent = "El análisis con IA falló. Mostrando análisis offline.";
+    error.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    loading.style.display = 'none';
+  }
+}
+
+// ─────────────────────────────────────────
+// MOSTRAR RESULTADO
+// ─────────────────────────────────────────
+function mostrarResultado(data) {
+  const sem = document.getElementById('semaforo');
+  sem.className = 'semaforo ' + data.color;
+  document.getElementById('sem-icon').textContent =
+    data.color === 'verde' ? '✅' : data.color === 'amarillo' ? '⚠️' : '🚨';
+  document.getElementById('sem-titulo').textContent = data.titulo;
+  document.getElementById('sem-subtitulo').textContent = data.subtitulo;
+
+  const pct = Math.min((data.puntuacion || 0) * 10, 100);
+  document.getElementById('scoreFill').style.width = pct + '%';
+  document.getElementById('scoreFill').className = 'score-fill ' + data.color;
+  document.getElementById('scoreLabel').textContent =
+    'Puntuación: ' + (data.puntuacion || 0) + '/10 · ' + (data.modo === 'ia' ? '🤖 IA' : '📋 Offline');
+
+  const señalesDiv = document.getElementById('señales');
+  señalesDiv.innerHTML = '';
+  (data.señales || []).forEach(s => {
+    const ico = s.tipo === 'positiva' ? '✔️' : s.tipo === 'negativa' ? '✖️' : '◉';
+    señalesDiv.innerHTML += `
+      <div class="señal">
+        <div class="señal-ico">${ico}</div>
+        <div class="señal-txt"><strong>${s.titulo}</strong>${s.descripcion}</div>
+      </div>`;
+  });
+
+  document.getElementById('conclusion').textContent = data.conclusion;
+
+  const result = document.getElementById('result');
+  result.style.display = 'block';
+  result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+document.getElementById('noticia').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) analizar();
+});
+</script>
+
+</body>
+</html>
